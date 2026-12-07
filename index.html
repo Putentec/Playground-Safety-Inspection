@@ -22,6 +22,7 @@
 :root{color-scheme:light dark;--bg:light-dark(#fff,#0e1517);--card:light-dark(#fff,#152024);--ink:light-dark(#14191c,#e8eef0);--mut:light-dark(#5d6970,#97a5ab);--line:light-dark(#dfe4e6,#2a383d);--pri:light-dark(#0b5d63,#4fb3b9);--pri-ink:light-dark(#fff,#071012);--fill:light-dark(#fffbea,#2a2610);--yel:#ffd84a;--bad:light-dark(#b3261e,#ff8a80);--na:light-dark(#56636a,#9fb0b6);--amb:light-dark(#8a5a00,#ffc65c);--soft:light-dark(#f2f5f6,#1b282c)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Noto Sans TC",system-ui,-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
 button,input,select,textarea{font:inherit;color:inherit}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -79,7 +80,7 @@ details.blk>.in{padding:0 14px 14px}
 window.__err=function(m){var e=document.getElementById('main');if(e)e.innerHTML='<div style="border:2px solid #b3261e;border-radius:12px;padding:14px;margin:10px 0"><b>頁面發生錯誤</b><p style="font-size:14px;word-break:break-all">'+String(m).replace(/[&<>]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;'}[c]})+'</p><p style="font-size:14px">請把這段文字截圖給 Claude。</p></div>'};
 window.addEventListener('error',function(e){window.__err((e.message||'')+' @'+(e.filename||'').split('/').pop()+':'+(e.lineno||''))});
 window.addEventListener('unhandledrejection',function(e){window.__err('Promise: '+(e.reason&&(e.reason.message||e.reason)))});
-setTimeout(function(){if(!window.PGCore||!window.APPDATA||!window.JSZip)window.__err('程式檔沒有載入完成：'+[!window.JSZip&&'jszip',!window.APPDATA&&'data',!window.PGCore&&'core'].filter(Boolean).join('、')+'。可能是網路太慢，請重新整理。')},20000);
+setTimeout(function(){if(!window.PGCore||!(window.APPDATA||window.ENC)||!window.JSZip)window.__err('程式檔沒有載入完成：'+[!window.JSZip&&'jszip',!(window.APPDATA||window.ENC)&&'data',!window.PGCore&&'core'].filter(Boolean).join('、')+'。可能是網路太慢，請重新整理。')},20000);
 </script>
 
 <style>
