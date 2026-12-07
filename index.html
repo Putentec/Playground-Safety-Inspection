@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>遊戲場現場檢驗查核</title>
+<meta name="theme-color" content="#0b5d63">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="現場檢驗查核">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 現場檢驗員的工具，清楚、快、手指好點
+   IDEA: 檢驗記錄板——淡黃色填寫格（沿用 Excel 的黃底）、方框打勾
+   PICTURE: 表單本身就是畫面；頂部一條進度帶
+   COLOUR: 白底、深藍綠 #0b5d63 主色、安全黃 #ffd84a 填寫格；不符合紅、不適用灰
+   TYPE: Noto Sans TC；LAYOUT: 單欄，44px 按鈕，底部固定動作列 */
+:root{--bg:#fff;--card:#fff;--ink:#14191c;--mut:#5d6970;--line:#dfe4e6;--pri:#0b5d63;--pri-ink:#fff;--fill:#fffbea;--yel:#ffd84a;--bad:#b3261e;--na:#56636a;--amb:#8a5a00;--soft:#f2f5f6}
+@supports (color:light-dark(#000,#fff)){
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e1517);--card:light-dark(#fff,#152024);--ink:light-dark(#14191c,#e8eef0);--mut:light-dark(#5d6970,#97a5ab);--line:light-dark(#dfe4e6,#2a383d);--pri:light-dark(#0b5d63,#4fb3b9);--pri-ink:light-dark(#fff,#071012);--fill:light-dark(#fffbea,#2a2610);--yel:#ffd84a;--bad:light-dark(#b3261e,#ff8a80);--na:light-dark(#56636a,#9fb0b6);--amb:light-dark(#8a5a00,#ffc65c);--soft:light-dark(#f2f5f6,#1b282c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Noto Sans TC",system-ui,-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+button,input,select,textarea{font:inherit;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{position:sticky;top:0;z-index:20;background:var(--pri);color:var(--pri-ink)}
+.bar{display:flex;align-items:center;gap:8px;padding:8px 12px;min-height:52px}
+.bar h1{font-size:17px;margin:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:700}
+.bar .ver{font-size:12px;opacity:.85;white-space:nowrap}
+.ib{border:0;background:transparent;color:inherit;width:44px;height:44px;border-radius:10px;display:grid;place-items:center;cursor:pointer;flex:none}
+.ib:active{background:rgba(255,255,255,.15)}
+.prog{height:4px;background:rgba(255,255,255,.25)}.prog i{display:block;height:100%;background:var(--yel);width:0;transition:width .3s}
+.nav{display:flex;gap:6px;overflow-x:auto;padding:0 10px 10px;scrollbar-width:none}.nav::-webkit-scrollbar{display:none}
+.nav button{flex:none;border:1px solid rgba(255,255,255,.35);background:transparent;color:inherit;border-radius:999px;padding:6px 13px;font-size:14px;white-space:nowrap;cursor:pointer}
+.nav button.cur{background:var(--yel);color:#14191c;border-color:var(--yel);font-weight:700}
+main{max-width:760px;margin:0 auto;padding:14px 12px 120px}
+h2{font-size:22px;margin:6px 0 12px;line-height:1.2}
+h3{font-size:17px;margin:18px 0 8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:10px 0}
+.hint{color:var(--mut);font-size:14px}
+.fld{display:block;margin:10px 0}.fld>span{display:block;font-size:14px;color:var(--mut);margin-bottom:4px}
+.fld input,.fld select,.fld textarea,.inp{width:100%;min-height:44px;border:1px solid var(--line);background:var(--fill);border-radius:10px;padding:9px 11px;font-size:16px}
+.fld textarea{min-height:76px;resize:vertical}
+input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid var(--pri);outline-offset:1px}
+.row2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 10px}.row3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 8px}
+.suf{display:flex;align-items:center;gap:6px}.suf input{flex:1}.suf em{font-style:normal;color:var(--mut);font-size:14px;white-space:nowrap}
+.seg{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.seg button{flex:1 1 auto;min-height:44px;border:1.5px solid var(--line);background:var(--soft);border-radius:10px;padding:6px 10px;font-size:15px;cursor:pointer;white-space:nowrap}
+.seg button.on{background:var(--pri);border-color:var(--pri);color:var(--pri-ink);font-weight:700}
+.seg button.on[data-l=不符合]{background:var(--bad);border-color:var(--bad)}
+.seg button.on[data-l=不適用],.seg button.on[data-l=無此設備]{background:var(--na);border-color:var(--na)}
+.seg button.on[data-l=有此設備未提出申請]{background:var(--amb);border-color:var(--amb)}
+.seg button::before{content:"□ ";opacity:.6}.seg button.on::before{content:"■ ";opacity:1}
+.calc{display:inline-block;background:var(--soft);border-radius:8px;padding:3px 9px;font-size:14px}
+.calc.bad{color:var(--bad);font-weight:700}.calc.ok{color:var(--pri);font-weight:700}
+.miss{border-color:var(--bad)!important;box-shadow:inset 4px 0 0 var(--bad)}
+.flash{animation:fl 1.4s}@keyframes fl{0%,40%{background:var(--yel)}}
+details.blk{background:var(--card);border:1px solid var(--line);border-radius:14px;margin:10px 0}
+details.blk>summary{list-style:none;padding:13px 14px;cursor:pointer;display:flex;gap:8px;align-items:center;min-height:48px;font-weight:700}
+details.blk>summary::-webkit-details-marker{display:none}
+details.blk>summary::after{content:"▾";margin-left:auto;color:var(--mut);transition:transform .2s}
+details.blk[open]>summary::after{transform:rotate(180deg)}
+details.blk>.in{padding:0 14px 14px}
+.ct{font-weight:500;font-size:13px;color:var(--mut)}
+</style>
+<header class="top" id="top">
+  <div class="bar"><button class="ib" id="back" aria-label="回案件列表" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M15 5l-7 7 7 7"/></svg></button><h1 id="ttl">遊戲場現場檢驗查核</h1><span class="ver" id="ver"></span></div>
+  <div class="prog" id="prog" hidden><i></i></div>
+  <nav class="nav" id="nav" hidden></nav>
+</header>
+<main id="main"><p class="hint">載入中…（第一次開啟約需下載 2 MB）</p></main>
+<script>
+window.__err=function(m){var e=document.getElementById('main');if(e)e.innerHTML='<div style="border:2px solid #b3261e;border-radius:12px;padding:14px;margin:10px 0"><b>頁面發生錯誤</b><p style="font-size:14px;word-break:break-all">'+String(m).replace(/[&<>]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;'}[c]})+'</p><p style="font-size:14px">請把這段文字截圖給 Claude。</p></div>'};
+window.addEventListener('error',function(e){window.__err((e.message||'')+' @'+(e.filename||'').split('/').pop()+':'+(e.lineno||''))});
+window.addEventListener('unhandledrejection',function(e){window.__err('Promise: '+(e.reason&&(e.reason.message||e.reason)))});
+setTimeout(function(){if(!window.PGCore||!window.APPDATA||!window.JSZip)window.__err('程式檔沒有載入完成：'+[!window.JSZip&&'jszip',!window.APPDATA&&'data',!window.PGCore&&'core'].filter(Boolean).join('、')+'。可能是網路太慢，請重新整理。')},20000);
+</script>
+
+<style>
+.clause{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:11px 12px;margin:8px 0}
+.clause b{color:var(--pri);margin-right:6px}
+.clause .tx{white-space:pre-line;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;cursor:pointer;font-size:15px}
+.clause .tx.open{-webkit-line-clamp:unset;display:block}
+.clause .note{margin-top:8px;min-height:40px;font-size:15px;padding:7px 10px}
+.grp{margin:16px 2px 4px;font-size:14px;color:var(--mut);white-space:pre-line}.grp b{color:var(--ink)}
+.filt{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.filt button,.btn{min-height:44px;border:1.5px solid var(--line);background:var(--soft);border-radius:10px;padding:8px 14px;font-size:15px;cursor:pointer}
+.filt button.cur{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.btn.pri{background:var(--pri);color:var(--pri-ink);border-color:var(--pri);font-weight:700}
+.btn.wide{width:100%;margin:6px 0}
+.btn.danger{color:var(--bad)}
+.hide{display:none!important}
+.tbl{width:100%;border-collapse:collapse;margin-top:8px}.tbl th{font-size:13px;color:var(--mut);font-weight:500;text-align:left;padding:2px 4px}.tbl td{padding:3px 3px}.tbl td:first-child{font-size:14px;white-space:nowrap;padding-right:6px}
+.tbl input{width:100%;min-height:42px;border:1px solid var(--line);background:var(--fill);border-radius:8px;padding:6px 8px;font-size:16px;text-align:right}
+.tbl .avg td{font-weight:700}.tbl .avg span{display:block;text-align:right;padding:8px}
+</style>
+
+<style>
+.phs{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;margin-top:8px}
+.ph{position:relative;aspect-ratio:4/3;border:2px dashed var(--line);border-radius:12px;background:var(--soft);display:grid;place-items:center;overflow:hidden;cursor:pointer;padding:0;width:100%}
+.ph img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.ph.has{border-style:solid;border-color:var(--pri)}
+.ph .pl{display:grid;justify-items:center;gap:4px;color:var(--mut);font-size:13px;padding:6px;text-align:center}
+.ph .nm{position:absolute;left:6px;bottom:6px;background:rgba(0,0,0,.6);color:#fff;font-size:12px;padding:1px 7px;border-radius:6px}
+.cases .cs{display:flex;gap:12px;align-items:center;cursor:pointer;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:10px 0}
+.cs .t{font-weight:700;font-size:17px}.cs .m{font-size:13px;color:var(--mut)}
+.tag{font-size:12px;border-radius:6px;padding:1px 7px;background:var(--fill);border:1px solid var(--line);white-space:nowrap}
+.hero{background:var(--pri);color:var(--pri-ink);border-radius:18px;padding:22px 18px;margin:4px 0 16px;position:relative;overflow:hidden}
+.hero h2{font-size:clamp(24px,6vw,34px);margin:0 0 6px;line-height:1.1}
+.hero h2,.hero p{position:relative;z-index:1;margin-right:96px}
+.hero p{margin-bottom:0;opacity:.9;font-size:15px;max-width:30em}
+.hero svg{position:absolute;right:-18px;bottom:-14px;width:120px;height:auto;opacity:.9}
+.dock{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;gap:8px;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);border-top:1px solid var(--line)}
+.dock .btn{flex:1}
+.modal{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:var(--bg);width:100%;max-width:640px;max-height:86vh;overflow:auto;border-radius:18px 18px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom))}
+.sheet h3{margin-top:0}
+.ml a{display:inline-block;margin:3px 4px 3px 0;padding:6px 10px;border-radius:8px;background:var(--soft);color:var(--ink);text-decoration:none;font-size:14px;cursor:pointer}
+.toast{position:fixed;left:50%;bottom:92px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;z-index:60;font-size:15px;max-width:90vw}
+@media(max-width:420px){.row3{grid-template-columns:repeat(2,minmax(0,1fr))}.seg button{font-size:14px;padding:6px 8px}}
+</style>
+<div class="dock" id="dock" hidden><button class="btn" id="chk">檢查未勾選</button><button class="btn pri" id="exp">匯出</button></div>
+<input type="file" id="fileIn" accept="image/*" hidden>
+<input type="file" id="bakIn" accept=".json,application/json" hidden>
+
+<script src="jszip.min.js"></script>
+<script src="data.enc.js"></script>
+<script src="users.js"></script>
+<script src="core.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const {CL,SM,CV,IM,SW,L}=PGCore;
+const SECS=[['cover','封面'],['scene','現場實景與儀器'],['sum','檢驗總表'],['cl','條文'],['equip','設備'],['surface','鋪面材料'],['impact','衝擊衰減'],['swing','鞦韆座椅'],['photos','檢驗照片'],['defects','缺失說明'],['export','匯出']];
+let S=null, sec='cover', DL=null, saveT=0;
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+try{navigator.storage?.persist?.();}catch(e){}
+
+/* ---------- 儲存 ---------- */
+const LS={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){toast('手機儲存空間不足，請先匯出備份');return false}}};
+let dbp=null;
+function idb(){if(dbp)return dbp;dbp=new Promise((res,rej)=>{try{const r=indexedDB.open('pg-inspect',1);r.onupgradeneeded=()=>r.result.createObjectStore('photos');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}catch(e){rej(e)}});return dbp}
+async function tx(mode,fn){const db=await idb();return new Promise((res,rej)=>{const t=db.transaction('photos',mode);const st=t.objectStore('photos');const out=fn(st);t.oncomplete=()=>res(out instanceof IDBRequest?out.result:out);t.onerror=()=>rej(t.error)})}
+const pPut=(k,b)=>tx('readwrite',s=>s.put(b,k)), pGet=k=>tx('readonly',s=>s.get(k)), pDel=k=>tx('readwrite',s=>s.delete(k));
+const pKeys=()=>tx('readonly',s=>s.getAllKeys());
+const urls={};
+async function photoURL(k){if(urls[k])return urls[k];const b=await pGet(k).catch(()=>null);if(!b)return null;return urls[k]=URL.createObjectURL(b)}
+
+function index(){return LS.get('pg_cases',[])}
+function saveNow(){if(!S)return;S.c.updated=Date.now();LS.set('pg_case_'+S.c.id,{id:S.c.id,ver:S.c.ver,created:S.c.created,updated:S.c.updated,cells:S.c.cells,ovr:S.c.ovr});
+  const ix=index().filter(x=>x.id!==S.c.id);ix.unshift({id:S.c.id,ver:S.c.ver,title:caseTitle(),updated:S.c.updated});LS.set('pg_cases',ix);}
+function save(){clearTimeout(saveT);saveT=setTimeout(saveNow,300)}
+function caseTitle(){const n=S.gs(CV,'C3').trim(),p=S.gs(CV,'D6').trim();return (n&&n!=='PTN-116月PG流水'?n:'')||p||'未命名案件'}
+function toast(m){const t=document.createElement('div');t.className='toast';t.textContent=m;document.body.appendChild(t);setTimeout(()=>t.remove(),2600)}
+function ask(msg,ok='確定',danger){return new Promise(res=>{const m=document.createElement('div');m.className='modal';m.innerHTML=`<div class="sheet"><p style="margin-top:0">${esc(msg)}</p><div class="row2"><button class="btn" data-a="0">取消</button><button class="btn ${danger?'danger':'pri'}" data-a="1">${esc(ok)}</button></div></div>`;m.onclick=e=>{const a=e.target.dataset.a;if(a!=null||e.target===m){m.remove();res(a==='1')}};document.body.appendChild(m)})}
+
+/* ---------- 共用元件 ---------- */
+function fld(sh,ref,label,o={}){const k=sh+'!'+ref;let v=S.get(sh,ref);if(o.ph&&v===o.ph)v='';
+  const at=`data-k="${esc(k)}" ${o.num?'data-num inputmode="decimal"':''} ${o.ph?`data-ph="${esc(o.ph)}"`:''} placeholder="${esc(o.hint||'')}"`;
+  let ctl;
+  if(o.opts){ctl=`<select ${at}><option value="">${esc(o.ph||'選擇一個項目。')}</option>${o.opts.map(x=>`<option ${String(x)===String(v)?'selected':''}>${esc(x)}</option>`).join('')}</select>`}
+  else if(o.list){ctl=`<input ${at} list="dl_${o.list}" value="${esc(v)}">`}
+  else if(o.area){ctl=`<textarea ${at}>${esc(v)}</textarea>`}
+  else ctl=`<input ${at} value="${esc(v)}">`;
+  if(o.suf)ctl=`<div class="suf">${ctl}<em>${esc(o.suf)}</em></div>`;
+  return `<label class="fld"><span>${esc(label)}</span>${ctl}</label>`}
+function seg(sh,row,cols){return `<div class="seg">${cols.map(c=>{const ref=L(c)+row;const v=S.gs(sh,ref);if(!S.isBox(v))return'';return `<button type="button" data-box="${esc(sh+'!'+ref)}" data-l="${esc(v.slice(1))}" class="${S.isOn(v)?'on':''}">${esc(v.slice(1))}</button>`}).join('')}</div>`}
+function calc(expr){return `<span class="calc" data-calc="${esc(expr)}"></span>`}
+let SLOTS=[];
+function phs(list){return `<div class="phs">${list.map(s=>`<button type="button" class="ph" data-slot="${esc(s.key)}"><span class="pl"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="6" width="18" height="14" rx="2"/><circle cx="12" cy="13" r="3.5"/><path d="M8 6l1.5-2h5L16 6"/></svg>${esc(s.cap||'')}</span><span class="nm">${esc(s.name)}</span></button>`).join('')}</div>`}
+const slotsOf=(secn,grp)=>SLOTS.filter(s=>s.sec===secn&&(grp==null||s.grp===grp));
+
+/* ---------- 各區塊 ---------- */
+const R={};
+R.cover=()=>{const D=S.D,li=D.lists;return `<h2>封面</h2>
+<div class="card">${fld(CV,'C3','報告編號')}
+<span class="hint">報告日期</span><div class="row3">${fld(CV,'C4','年',{opts:li.year,num:1,ph:'選擇一個項目。'})}${fld(CV,'F4','月',{opts:li.month,num:1,ph:'選擇一個項目。'})}${fld(CV,'I4','日',{opts:li.day,num:1,ph:'選擇一個項目。'})}</div>
+${fld(CV,'D5','委託單位')}${fld(CV,'D6','工程名稱')}${fld(CV,'D7','管理單位')}${fld(CV,'D8','檢驗地點/相關資訊')}
+<div class="row2">${fld(CV,'D9','檢驗期間環境溫度',{num:1,suf:'℃'})}${fld(CV,'D10','檢驗日期',{hint:'年/月/日'})}</div></div>
+<div class="card" id="r-cover-age"><b>遊戲場適用年齡</b>${seg(CV,17,[1,3,5])}<p class="hint">現場告示牌宣告年齡：${calc('age')}</p></div>
+<div class="card" id="r-cover-res"><b>檢驗結果</b><div class="seg">${['A19','A22','A23'].map(r=>{const v=S.gs(CV,r);return `<button type="button" data-box="${CV}!${r}" data-l="${esc(v.slice(1,4)==='不符合'?'不符合':'符合')}" class="${S.isOn(v)?'on':''}">${esc(v.slice(1))}</button>`}).join('')}</div>
+${fld(CV,'E23','未提出申請的設備（選第三項時填）',{ph:'○○、○○、……○○',hint:'○○、○○、……○○'})}
+<p class="hint">系統建議：${calc('n19')}<br>${calc('miss')}</p></div>
+<div class="card"><div class="row2">${fld(CV,'A26','檢驗人員')}${fld(CV,'H26','報告簽署人')}</div></div>
+<div class="card"><b>封面照片</b>${phs(slotsOf('cover'))}</div>`};
+R.scene=()=>{const sh='現場實景與儀器';return `<h2>現場實景與儀器</h2><div class="card"><b>檢驗現場實景</b>${phs(slotsOf('scene'))}</div>
+<h3>檢測儀器設備</h3>${S.D.instr.map(([r,n])=>`<details class="blk"><summary>${esc(n)} <span class="ct">${esc([S.gs(sh,'C'+r),S.gs(sh,'E'+r)].filter(Boolean).join(' · '))}</span></summary><div class="in">${fld(sh,'C'+r,'儀器廠牌')}${fld(sh,'E'+r,'儀器型號')}${fld(sh,'G'+r,'儀校效期')}</div></details>`).join('')}`};
+R.sum=()=>`<h2>檢驗總表</h2><p class="hint">勾選會依「連動設定」同步到條文（例如「無此設備」）。</p>
+${S.D.summary.map(s=>`<div class="card" id="r-${SM}-${s.r}" data-row="${SM}|${s.r}|2|5"><b>${esc(s.n.replace(/\n/g,' '))}</b>${seg(SM,s.r,[2,3,4,5])}
+<p class="hint" style="margin:8px 0 0">依條文彙整：${calc('sumh:'+s.r)}</p>${fld(SM,'F'+s.r,'檢驗說明')}</div>`).join('')}
+${S.D.summaryNotes.filter(Boolean).map(n=>`<p class="hint">${esc(n)}</p>`).join('')}`;
+R.cl=()=>{const chs=[];let cur=null;
+  for(const x of S.D.clauses){if(x.t==='s'){cur={t:x.x,items:[],html:[]};chs.push(cur);continue}if(!cur){cur={t:'',items:[],html:[]};chs.push(cur)}
+    if(x.t==='g')cur.html.push(`<div class="grp" data-g><b>${esc(x.c)}</b> ${esc(x.x)}</div>`);
+    else{cur.items.push(x.r);cur.html.push(`<div class="clause" id="r-${CL}-${x.r}" data-row="${CL}|${x.r}|3|5" data-q="${esc((x.c+' '+x.x).toLowerCase())}"><div class="tx"><b>${esc(x.c)}</b>${esc(x.x)}</div>${seg(CL,x.r,[3,4,5])}<input class="inp note" data-k="${esc(CL+'!F'+x.r)}" value="${esc(S.gs(CL,'F'+x.r))}" placeholder="紀錄/備註"></div>`)}}
+  return `<h2>CNS 12642 條文</h2><p class="hint">${esc(S.D.label)}・點文字可展開全文</p>
+<input class="inp" id="q" type="search" placeholder="搜尋條號或文字，例如 8.5.2" style="margin:6px 0">
+<div class="filt" id="filt"><button class="cur" data-f="all">全部</button><button data-f="miss">未勾選</button><button data-f="bad">不符合</button></div>
+${chs.map((c,i)=>`<details class="blk" data-ch="${i}" ${i===0?'open':''}><summary>${esc(c.t)} ${calc('chap:'+c.items.join(','))}</summary><div class="in">
+<button class="btn wide" data-bulk="${c.items.join(',')}">本章未勾選的條文全部設為「符合」</button>${c.html.join('')}</div></details>`).join('')}`};
+R.equip=()=>{const sh='設備';return `<h2>設備</h2><p class="hint">標題可以改成實際設備名稱，會一併帶入報告。</p>${S.D.equip.map((r,i)=>`<div class="card">${fld(sh,'A'+r,'區塊 '+(i+1)+' 標題')}${phs(slotsOf('equip',i))}</div>`).join('')}`};
+R.surface=()=>{const sh='鋪面材料';let h='<h2>鋪面材料</h2><datalist id="dl_mat">'+S.D.lists.material.map(x=>`<option value="${esc(x)}">`).join('')+'</datalist>';
+  for(let k=0;k<10;k++){const r=4+7*k;const m=S.gs(sh,'B'+(r+2));h+=`<details class="blk" ${k===0?'open':''}><summary>鋪面 ${k+1} <span class="ct">${esc(m&&m!=='選擇一個項目。'?m:'')}</span></summary><div class="in">
+  ${phs(slotsOf('surface',k))}
+  ${fld(sh,'B'+(r+2),'遊戲場鋪面材料',{list:'mat',ph:'選擇一個項目。',hint:'點選或自行輸入'})}
+  <div class="row3">${fld(sh,'E'+(r+2),'厚度',{num:1,suf:'cm'})}${fld(sh,'G'+(r+2),'長度',{num:1,suf:'cm'})}${fld(sh,'I'+(r+2),'寬度',{num:1,suf:'cm'})}</div>
+  <div class="row2">${fld(sh,'B'+(r+3),'遊戲場鋪面範圍',{list:'mat',ph:'選擇一個項目。'})}${fld(sh,'E'+(r+3),'面積約',{num:1,suf:'m²'})}</div>
+  <span class="hint">鋪面狀態（水分狀況）</span>${seg(sh,r+4,[3,4,6])}
+  <span class="hint" style="display:block;margin-top:10px">鋪面資訊來源</span>${seg(sh,r+5,[2,3,4,6])}</div></details>`}
+  return h};
+R.impact=()=>{let h='<h2>鋪面衝擊衰減試驗</h2><p class="hint">填第二、三次落下的 g-max 與 HIC 後自動算平均並判定（g-max&lt;200 且 HIC&lt;1000）。</p>';
+  for(const o of S.impactPos){const p=o.p,k=IM+'!C'+p;h+=`<details class="blk" ${o.k===0&&o.j===0?'open':''}><summary>表${o.k+1}・第${'一二三'[o.j]}個試驗位置 ${calc('imp:'+p)}</summary><div class="in">
+  ${phs(slotsOf('impact',o.k*3+o.j))}
+  <div class="row2">${fld(IM,'C'+(p+1),'設備(實際)墜落高度',{num:1,suf:'cm'})}${fld(IM,'E'+(p+1),'理論落下高度',{num:1,suf:'cm'})}</div>
+  <table class="tbl"><tr><th></th><th>g-max</th><th>HIC</th><th>速度 cm/s</th></tr>
+  ${[0,1,2].map(i=>`<tr><td>第${'一二三'[i]}次</td>${'CDE'.split('').map(c=>`<td><input data-k="${esc(IM+'!'+c+(p+3+i))}" data-num inputmode="decimal" value="${esc(S.gs(IM,c+(p+3+i)))}"></td>`).join('')}</tr>`).join('')}
+  <tr class="avg"><td>後兩次平均</td>${'CDE'.split('').map(c=>`<td><span data-calc="avg:${IM}:${c}:${p+4}:${p+5}:2"></span></td>`).join('')}</tr></table>
+  <label class="fld"><span>判定（自動：${calc('impa:'+p)}）</span><select data-ovr="${esc(k)}"><option value="">依數值自動判定</option>${['合格','不合格'].map(x=>`<option ${S.c.ovr[k]===x?'selected':''}>${x}</option>`).join('')}</select></label>
+  <div class="row2">${fld(IM,'C'+(p+7),'鋪面衝擊前溫度',{num:1,suf:'℃'})}${fld(IM,'E'+(p+7),'鋪面衝擊後溫度',{num:1,suf:'℃'})}${fld(IM,'C'+(p+8),'周遭環境溫度',{num:1,suf:'℃'})}</div>
+  <div class="row2">${fld(IM,'E'+(p+8),'夯實前深度',{num:1,suf:'cm'})}${fld(IM,'F'+(p+8),'夯實後深度',{num:1,suf:'cm'})}</div></div></details>`}
+  return h};
+R.swing=()=>{let h='<h2>鞦韆座椅衝擊吸收</h2><p class="hint">十次都填完才算平均；g-max≦100g 且 HIC≦500 為合格。</p>';
+  for(const o of S.swingGrp){const b=o.h;h+=`<details class="blk" ${o.g===0?'open':''}><summary>鞦韆試驗 ${o.g+1} ${calc('sw:'+b)}</summary><div class="in">${phs(slotsOf('swing',o.g))}
+  <table class="tbl"><tr><th></th><th>g-max</th><th>HIC</th><th>備註</th></tr>
+  ${[...Array(10)].map((_,i)=>`<tr><td>第${i+1}次</td><td><input data-k="${esc(SW+'!B'+(b+4+i))}" data-num inputmode="decimal" value="${esc(S.gs(SW,'B'+(b+4+i)))}"></td><td><input data-k="${esc(SW+'!C'+(b+4+i))}" data-num inputmode="decimal" value="${esc(S.gs(SW,'C'+(b+4+i)))}"></td><td><input data-k="${esc(SW+'!D'+(b+4+i))}" style="text-align:left" value="${esc(S.gs(SW,'D'+(b+4+i)))}"></td></tr>`).join('')}
+  <tr class="avg"><td>十次平均</td><td><span data-calc="avg:${SW}:B:${b+4}:${b+13}:10"></span></td><td><span data-calc="avg:${SW}:C:${b+4}:${b+13}:10"></span></td><td></td></tr></table>
+  <div class="row2">${fld(SW,'G'+(b+4),'樞軸至鋪面高度',{num:1,suf:'cm'})}${fld(SW,'G'+(b+5),'樞軸至座椅面高度',{num:1,suf:'cm'})}${fld(SW,'G'+(b+6),'鞦韆樞軸點間距',{num:1,suf:'cm'})}${fld(SW,'G'+(b+7),'現場環境溫度',{num:1,suf:'℃'})}</div>
+  <span class="hint">鞦韆尺寸規格（cm）</span><div class="row3">${fld(SW,'H'+(b+8),'長',{num:1})}${fld(SW,'J'+(b+8),'寬',{num:1})}${fld(SW,'L'+(b+8),'高(厚度)',{num:1})}</div></div></details>`}
+  return h};
+R.photos=()=>`<h2>檢驗照片</h2><p class="hint">15 格，依序帶入報告。</p><div class="card">${phs(slotsOf('photos'))}</div>`;
+R.defects=()=>`<h2>檢驗缺失說明</h2>${[0,1,2].map(i=>`<div class="card"><b>缺失 ${i+1}</b>${phs(slotsOf('defects',i))}${fld('檢驗缺失說明','A'+(6+2*i),'事由',{area:1})}</div>`).join('')}`;
+R.export=()=>`<h2>匯出</h2>
+<div class="card"><p style="margin-top:0">${calc('miss')}</p><p class="hint" id="phc"></p>
+<button class="btn pri wide" id="xz">下載 Excel＋照片（.zip）</button>
+<p class="hint">zip 裡有填好的 <b>檢驗報告產生器${S.c.ver}.xlsm</b>（照片已插進各照片格）和 <b>照片</b> 資料夾。回到電腦解壓縮後，放進原本放 make_word_report.py、template.docx 的資料夾，再雙擊「產生Word報告.bat」。</p></div>
+<div class="card"><b>備份</b><p class="hint">資料只存在這支手機的瀏覽器裡，清除 Safari 網站資料就會不見。每完成一案請下載備份。</p>
+<button class="btn wide" id="xb">下載備份（.json，含照片）</button></div>
+<div class="card"><button class="btn wide danger" id="xd">刪除這個案件</button></div>`;
+
+/* ---------- 計算顯示 ---------- */
+function calcVal(e){const [n,...a]=e.split(':');
+  if(n==='age'){const [x,y]=S.ageTxt();return [x===''?'—':x+'～'+y+' 歲','']}
+  if(n==='n19'){const t=S.n19();return [t,t.includes('不符合')?'bad':'']}
+  if(n==='miss'){const t=S.missText();return [t,t[0]==='✔'?'ok':'bad']}
+  if(n==='sumh'){const t=S.sumHint(+a[0]);return [t,t==='不符合'?'bad':'']}
+  if(n==='avg'){const v=S.avg(a[0],a[1],+a[2],+a[3],+a[4]);return [v===''?'—':String(v),'']}
+  if(n==='imp'||n==='impa'){const t=n==='imp'?S.impJudge(+a[0]):S.impAuto(+a[0]);const x=t==='選擇一個項目。'?'未完成':t;return [x,t==='不合格'?'bad':t==='合格'?'ok':'']}
+  if(n==='sw'){const b=+a[0];const done=S.avg(SW,'B',b+4,b+13,10)!==''&&S.avg(SW,'C',b+4,b+13,10)!=='';const t=S.swingRes(b);return [done?t.slice(0,t.indexOf('（')):'未完成',!done?'':t.startsWith('不')?'bad':'ok']}
+  if(n==='chap'){const rs=a[0]?a[0].split(',').map(Number):[];const d=rs.filter(r=>!S.rowMissing(CL,r,3,5)).length;const bad=rs.filter(r=>S.isOn(S.get(CL,'D'+r))).length;return [`${d}/${rs.length}`+(bad?` · 不符合 ${bad}`:''),bad?'bad':d===rs.length&&rs.length?'ok':'']}
+  return ['','']}
+function refresh(){
+  for(const b of $$('[data-box]')){const [sh,ref]=split(b.dataset.box);b.classList.toggle('on',S.isOn(S.get(sh,ref)))}
+  for(const e of $$('[data-calc]')){const [t,c]=calcVal(e.dataset.calc);e.textContent=t;e.classList.toggle('bad',c==='bad');e.classList.toggle('ok',c==='ok')}
+  const [a,b]=S.missCounts();const tot=S.items.length+S.D.summary.length;$('#prog i').style.width=((tot-a-b)/tot*100).toFixed(1)+'%';
+  if(showMiss)markMiss();
+}
+const split=k=>{const i=k.indexOf('!');return [k.slice(0,i),k.slice(i+1)]};
+let showMiss=false;
+function markMiss(){for(const e of $$('[data-row]')){const [sh,r,c1,c2]=e.dataset.row.split('|');e.classList.toggle('miss',S.rowMissing(sh,+r,+c1,+c2))}
+  $('#r-cover-age')?.classList.toggle('miss',S.rowMissing(CV,17,1,5));$('#r-cover-res')?.classList.toggle('miss',!['A19','A22','A23'].some(r=>S.isOn(S.get(CV,r))))}
+
+/* ---------- 畫面 ---------- */
+async function loadPhotos(){for(const b of $$('[data-slot]')){const u=await photoURL(S.c.id+'|'+b.dataset.slot);setPh(b,u)}}
+function setPh(b,u){b.querySelector('img')?.remove();b.classList.toggle('has',!!u);if(u){const i=new Image();i.src=u;i.alt='';b.prepend(i)}}
+function render(){sec=SECS.some(s=>s[0]===sec)?sec:'cover';
+  $('#nav').innerHTML=SECS.map(([k,t])=>`<button data-sec="${k}" class="${k===sec?'cur':''}">${t}</button>`).join('');
+  $('#main').innerHTML=R[sec]();refresh();loadPhotos();if(sec==='export')countPhotos();
+  $('#nav .cur')?.scrollIntoView({inline:'center',block:'nearest'});LS.set('pg_last',{id:S.c.id,sec})}
+function go(s,target){sec=s;render();window.scrollTo(0,0);if(target){const el=document.getElementById(target);if(el){el.closest('details')?.setAttribute('open','');el.scrollIntoView({block:'center'});el.classList.add('flash');setTimeout(()=>el.classList.remove('flash'),1500)}}}
+
+async function openCase(id,s){const raw=LS.get('pg_case_'+id,null);if(!raw){home();return}
+  const T=await PGCore.loadTemplate(raw.ver,APPDATA[raw.ver],JSZip);S=PGCore.Case(raw,T);SLOTS=S.slots();sec=s||'cover';showMiss=false;
+  $('#back').hidden=false;$('#nav').hidden=false;$('#prog').hidden=false;$('#dock').hidden=false;$('#ttl').textContent=caseTitle();$('#ver').textContent=S.D.label;render();window.scrollTo(0,0)}
+function home(){S=null;LS.set('pg_last',null);$('#back').hidden=true;$('#nav').hidden=true;$('#prog').hidden=true;$('#dock').hidden=true;$('#ttl').textContent='遊戲場現場檢驗查核';$('#ver').textContent='';
+  const ix=index();
+  $('#main').innerHTML=`<div class="hero"><h2>現場檢驗，<br>直接在手機上填</h2><p>CNS 12642 公共兒童遊戲場設備檢驗。勾選、拍照、數值自動判定，填完匯出成原本的 Excel 檢驗報告產生器。</p>
+  <svg width="150" height="110" viewBox="0 0 150 110" aria-hidden="true"><rect x="30" y="8" width="96" height="100" rx="10" fill="#ffd84a"/><rect x="58" y="2" width="40" height="16" rx="5" fill="#fff"/><g fill="#0b5d63"><rect x="44" y="34" width="14" height="14" rx="2"/><rect x="44" y="58" width="14" height="14" rx="2"/><rect x="44" y="82" width="14" height="14" rx="2" fill="none" stroke="#0b5d63" stroke-width="2.5"/><rect x="66" y="38" width="46" height="6" rx="3" opacity=".5"/><rect x="66" y="62" width="40" height="6" rx="3" opacity=".5"/><rect x="66" y="86" width="44" height="6" rx="3" opacity=".5"/></g><path d="M47 41l3 3 6-7M47 65l3 3 6-7" stroke="#ffd84a" stroke-width="2.5" fill="none"/></svg></div>
+  ${storeWarn()}
+  <div class="row2"><button class="btn pri" data-new="2022">新增 2022 版案件</button><button class="btn pri" data-new="2016">新增 2016 版案件</button></div>
+  <p class="hint">2022 版：CNS 12642:2022｜2016 版：CNS 12642:2016/Amd.1:2021</p>
+  <h3>案件</h3><div class="cases">${ix.length?ix.map(x=>`<button class="cs" data-open="${esc(x.id)}"><div style="flex:1"><div class="t">${esc(x.title)}</div><div class="m">最後修改 ${esc(new Date(x.updated).toLocaleString('zh-TW',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}))}</div></div><span class="tag">${x.ver} 版</span></button>`).join(''):'<p class="hint">還沒有案件。按上方按鈕新增。</p>'}</div>
+  <button class="btn wide" id="imp">從備份檔還原案件</button>
+  <h3>帳號</h3><p class="hint">目前登入：<b>${esc(AUTH.name)}</b></p>
+  <div class="row2"><button class="btn" id="acct">帳號管理</button><button class="btn danger" id="logout">登出</button></div>`}
+function storeWarn(){const ua=navigator.userAgent||'';let m='';
+  if(/\bLine\/|FBAN|FBAV|Instagram|MicroMessenger/i.test(ua))m='你現在是在 LINE／Facebook 等 App 裡面的瀏覽器開啟，<b>關掉後資料可能會消失</b>。請點右上角「⋯」或分享圖示，選「用 Safari 開啟」（或「以預設瀏覽器開啟」）。';
+  else{let ok=true;try{localStorage.setItem('pg_t','1');localStorage.removeItem('pg_t')}catch(e){ok=false}
+    if(!ok)m='這個瀏覽器不允許保存資料（可能是無痕瀏覽模式），<b>關掉後資料會消失</b>。請關閉無痕模式後重新開啟。'}
+  return m?`<div class="card" style="border:2px solid var(--bad)"><b style="color:var(--bad)">⚠ 資料可能無法保存</b><p style="margin:6px 0 0;font-size:15px">${m}</p></div>`:''}
+function newCase(ver){const id='c'+Date.now().toString(36);const now=Date.now();LS.set('pg_case_'+id,{id,ver,created:now,updated:now,cells:{},ovr:{}});const ix=index();ix.unshift({id,ver,title:'未命名案件',updated:now});LS.set('pg_cases',ix);openCase(id)}
+
+/* ---------- 照片 ---------- */
+let pendSlot=null;
+async function shrink(file){let bmp;try{bmp=await createImageBitmap(file,{imageOrientation:'from-image'})}catch(e){bmp=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=URL.createObjectURL(file)})}
+  const M=2000,w=bmp.width,h=bmp.height,s=Math.min(1,M/Math.max(w,h));const c=document.createElement('canvas');c.width=Math.round(w*s);c.height=Math.round(h*s);c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);
+  return new Promise(res=>c.toBlob(b=>res(b||file),'image/jpeg',.85))}
+function photoMenu(slot,btn){const k=S.c.id+'|'+slot;const has=btn&&btn.classList.contains('has');
+  if(!has){pendSlot=slot;$('#fileIn').value='';$('#fileIn').click();return}
+  const m=document.createElement('div');m.className='modal';const sl=SLOTS.find(s=>s.key===slot);
+  m.innerHTML=`<div class="sheet"><h3>${esc(sl?sl.name:'照片')}</h3><img src="${urls[k]||''}" alt="" style="width:100%;border-radius:12px;margin-bottom:10px"><div class="row2"><button class="btn" data-a="del">刪除</button><button class="btn pri" data-a="rep">換一張</button></div></div>`;
+  m.onclick=async e=>{const a=e.target.dataset.a;if(!a&&e.target!==m)return;m.remove();
+    if(a==='rep'){pendSlot=slot;$('#fileIn').value='';$('#fileIn').click()}
+    if(a==='del'){await pDel(k);if(urls[k]){URL.revokeObjectURL(urls[k]);delete urls[k]}setPh(document.querySelector(`[data-slot="${CSS.escape(slot)}"]`),null)}};
+  document.body.appendChild(m)}
+$('#fileIn').addEventListener('change',async e=>{const f=e.target.files[0];if(!f||!pendSlot)return;const slot=pendSlot;pendSlot=null;
+  try{const b=await shrink(f);const k=S.c.id+'|'+slot;await pPut(k,b);if(urls[k])URL.revokeObjectURL(urls[k]);urls[k]=URL.createObjectURL(b);setPh(document.querySelector(`[data-slot="${CSS.escape(slot)}"]`),urls[k]);saveNow()}
+  catch(err){toast('照片存不進去：'+(err&&err.message||err))}});
+
+/* ---------- 匯出／備份 ---------- */
+async function casePhotos(){const keys=(await pKeys().catch(()=>[])).filter(k=>String(k).startsWith(S.c.id+'|'));return keys}
+async function countPhotos(){const n=(await casePhotos()).length;const e=$('#phc');if(e)e.textContent=`已拍 ${n} 張照片`}
+const safe=s=>String(s).replace(/[^\p{L}\p{N} ._-]/gu,'_').trim()||'未命名';
+async function saveFile(name,data){const blob=data instanceof Blob?data:new Blob([data]);
+  const type=name.endsWith('.zip')?'application/zip':name.endsWith('.js')?'text/javascript':'application/json';
+  try{const f=new File([blob],name,{type});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:name});return}}catch(e){if(e&&e.name==='AbortError')return}
+  const u=URL.createObjectURL(blob);const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);toast('已下載：'+name);return;
+  try{await DL.save({filename:name,data});toast('已下載：'+name)}catch(e){if(e&&e.code==='declined')return;toast(e&&e.code==='host_unavailable'?'這個 App 無法存檔，請改用瀏覽器開啟':'下載失敗：'+(e&&(e.message||e.code)||e))}}
+async function exportZip(btn){btn.disabled=true;btn.textContent='產生中…';
+  try{saveNow();const names=Object.fromEntries(SLOTS.map(s=>[s.key,s.name]));const ph=[];
+    for(const k of await casePhotos()){const slot=k.slice(S.c.id.length+1);const b=await pGet(k);if(!b||!names[slot])continue;
+      let w=4,h=3;try{const bm=await createImageBitmap(b);w=bm.width;h=bm.height;bm.close&&bm.close()}catch(e){}
+      ph.push({key:slot,name:names[slot],blob:b,data:new Uint8Array(await b.arrayBuffer()),w,h})}
+    const xl=await S.buildXlsm(JSZip,ph);const z=new JSZip();z.file(`檢驗報告產生器${S.c.ver}.xlsm`,xl);
+    for(const p of ph)z.file('照片/'+p.name+'.jpg',p.blob);
+    const blob=await z.generateAsync({type:'blob'});const d=new Date();
+    await saveFile(`檢驗報告_${safe(caseTitle())}_${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}.zip`,blob)}
+  catch(e){toast('匯出失敗：'+(e&&e.message||e))}finally{btn.disabled=false;btn.textContent='下載 Excel＋照片（.zip）'}}
+const b2u=b=>new Promise(res=>{const r=new FileReader();r.onload=()=>res(r.result);r.readAsDataURL(b)});
+async function backup(){saveNow();const ph={};for(const k of await casePhotos()){const b=await pGet(k);if(b)ph[k.slice(S.c.id.length+1)]=await b2u(b)}
+  const o={app:'pg-inspect',v:1,case:LS.get('pg_case_'+S.c.id,null),photos:ph};await saveFile(`備份_${safe(caseTitle())}.json`,JSON.stringify(o))}
+$('#bakIn').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;
+  try{const o=JSON.parse(await f.text());if(o.app!=='pg-inspect'||!o.case)throw new Error('不是這個工具的備份檔');
+    const id='c'+Date.now().toString(36);const c=Object.assign({},o.case,{id});LS.set('pg_case_'+id,c);
+    for(const [slot,du] of Object.entries(o.photos||{})){const b=await (await fetch(du)).blob();await pPut(id+'|'+slot,b)}
+    const ix=index();ix.unshift({id,ver:c.ver,title:'還原的案件',updated:Date.now()});LS.set('pg_cases',ix);openCase(id).then(saveNow)}
+  catch(err){toast('還原失敗：'+err.message)}});
+async function delCase(){if(!await ask('確定要刪除「'+caseTitle()+'」？照片也會一起刪除，無法復原。','刪除',1))return;
+  for(const k of await casePhotos())await pDel(k);try{localStorage.removeItem('pg_case_'+S.c.id)}catch(e){}LS.set('pg_cases',index().filter(x=>x.id!==S.c.id));home()}
+
+/* ---------- 檢查未勾選 ---------- */
+function checkMissing(){showMiss=true;markMiss();const g=[];
+  const cv=[];if(S.rowMissing(CV,17,1,5))cv.push(['適用年齡','cover','r-cover-age']);if(!['A19','A22','A23'].some(r=>S.isOn(S.get(CV,r))))cv.push(['檢驗結果','cover','r-cover-res']);if(cv.length)g.push(['封面',cv]);
+  const sm=S.D.summary.filter(s=>S.rowMissing(SM,s.r,2,5)).map(s=>[s.n.replace(/\n.*/s,''),'sum',`r-${SM}-${s.r}`]);if(sm.length)g.push([`檢驗總表（${sm.length} 項）`,sm]);
+  const cl=S.items.filter(x=>S.rowMissing(CL,x.r,3,5)).map(x=>[x.c,'cl',`r-${CL}-${x.r}`]);if(cl.length)g.push([`條文（${cl.length} 條）`,cl]);
+  const m=document.createElement('div');m.className='modal';
+  m.innerHTML=`<div class="sheet"><h3>檢查未勾選</h3>${g.length?g.map(([t,l])=>`<p style="margin:12px 0 4px"><b>${esc(t)}</b></p><div class="ml">${l.slice(0,150).map(x=>`<a data-go="${x[1]}|${esc(x[2])}">${esc(x[0])}</a>`).join('')}${l.length>150?' …':''}</div>`).join('')+'<p class="hint">未勾選的項目已用紅線標出。點項目可直接跳過去。</p>':'<p>封面、檢驗總表、條文都已勾選完成。</p>'}<button class="btn wide" data-x>關閉</button></div>`;
+  m.onclick=e=>{const t=e.target.closest('[data-go]');if(t){const [s,id]=t.dataset.go.split('|');m.remove();go(s,id);setTimeout(markMiss,50);return}if(e.target===m||e.target.hasAttribute('data-x'))m.remove()};document.body.appendChild(m)}
+
+/* ---------- 事件 ---------- */
+document.addEventListener('click',async e=>{const t=e.target.closest('button,[data-slot],.tx');if(!t)return;
+  if(t.dataset.box){const [sh,ref]=split(t.dataset.box);S.click(sh,ref);refresh();save();return}
+  if(t.dataset.sec){go(t.dataset.sec);return}
+  if(t.dataset.slot){photoMenu(t.dataset.slot,t);return}
+  if(t.classList.contains('tx')){t.classList.toggle('open');return}
+  if(t.dataset.new){newCase(t.dataset.new);return}
+  if(t.dataset.open){openCase(t.dataset.open);return}
+  if(t.dataset.f){$$('#filt button').forEach(b=>b.classList.toggle('cur',b===t));filterCl();return}
+  if(t.dataset.bulk){const rs=t.dataset.bulk.split(',').map(Number).filter(r=>S.rowMissing(CL,r,3,5));if(!rs.length){toast('本章都已勾選');return}
+    if(!await ask(`把本章 ${rs.length} 條未勾選的條文設為「符合」？`,'全部設為符合'))return;for(const r of rs)S.click(CL,'C'+r);refresh();save();return}
+  if(t.id==='back'){saveNow();home();return}
+  if(t.id==='chk'){if(sec==='export'||sec==='scene'||sec==='equip')go('cl');checkMissing();return}
+  if(t.id==='exp'){go('export');return}
+  if(t.id==='xz'){exportZip(t);return}if(t.id==='xb'){backup();return}if(t.id==='xd'){delCase();return}
+  if(t.id==='imp'){$('#bakIn').value='';$('#bakIn').click();return}
+  if(t.id==='logout'){if(await ask('登出後要重新輸入帳號密碼才能使用。已填的案件會留在這支手機上。','登出'))logout();return}
+  if(t.id==='acct'){acctPage();return}
+  if(t.dataset.deluser){const u=t.dataset.deluser;if(u===AUTH.id){toast('不能刪除自己正在使用的帳號');return}
+    if(!await ask('刪除帳號「'+USERS2[u].n+'」？','刪除',1))return;delete USERS2[u];acctPage(true);return}
+  if(t.id==='adduser'){addUser();return}
+  if(t.id==='dlusers'){saveFile('users.js',usersJs());return}
+  if(t.id==='cpusers'){try{await navigator.clipboard.writeText(usersJs());toast('已複製')}catch(e){toast('無法複製，請改用下載')}return}
+  if(t.id==='acctback'){home();return}});
+document.addEventListener('input',e=>{const t=e.target;
+  if(t.dataset.k){const [sh,ref]=split(t.dataset.k);let v=t.value;if(v===''&&t.dataset.ph)v=t.dataset.ph;else if(t.hasAttribute('data-num')&&v.trim()!==''&&isFinite(Number(v)))v=Number(v);S.set(sh,ref,v);refresh();save();
+    if(sh===CV&&(ref==='C3'||ref==='D6'))$('#ttl').textContent=caseTitle();return}
+  if(t.dataset.ovr){if(t.value)S.c.ovr[t.dataset.ovr]=t.value;else delete S.c.ovr[t.dataset.ovr];refresh();save();return}
+  if(t.id==='q')filterCl()});
+function filterCl(){const q=($('#q')?.value||'').trim().toLowerCase();const f=$('#filt .cur')?.dataset.f||'all';
+  for(const c of $$('.clause')){const [,r]=c.dataset.row.split('|');let ok=!q||c.dataset.q.includes(q);
+    if(ok&&f==='miss')ok=S.rowMissing(CL,+r,3,5);if(ok&&f==='bad')ok=S.isOn(S.get(CL,'D'+r));c.classList.toggle('hide',!ok)}
+  const act=q||f!=='all';for(const g of $$('.grp'))g.classList.toggle('hide',act);for(const b of $$('[data-bulk]'))b.classList.toggle('hide',act);
+  if(act)for(const d of $$('details[data-ch]')){const any=d.querySelector('.clause:not(.hide)');d.classList.toggle('hide',!any);if(any)d.open=true}else for(const d of $$('details[data-ch]'))d.classList.remove('hide')}
+window.addEventListener('pagehide',saveNow);document.addEventListener('visibilitychange',()=>{if(document.hidden)saveNow()});
+
+/* ---------- 登入（加密鎖） ---------- */
+const AUTH={name:'',id:''};let USERS2=null;
+const ub=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const bu=u=>{let s='';for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(s)};
+const uid=n=>String(n).trim().toLowerCase();
+async function kek(pw,salt,it){const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveKey']);
+  return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:it,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
+async function openData(raw){const k=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt']);
+  const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:ub(ENC.v)},k,ub(ENC.c));window.APPDATA=JSON.parse(new TextDecoder().decode(pt))}
+let MK=null;
+async function tryLogin(name,pw){const u=(window.USERS||{})[uid(name)];if(!u)throw new Error('帳號或密碼錯誤');
+  let raw;try{raw=new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:ub(u.v)},await kek(pw,ub(u.s),u.i),ub(u.w)))}catch(e){throw new Error('帳號或密碼錯誤')}
+  await openData(raw);MK=raw;AUTH.name=u.n;AUTH.id=uid(name);LS.set('pg_auth',{id:AUTH.id,n:u.n,k:bu(raw)})}
+function logout(){try{localStorage.removeItem('pg_auth')}catch(e){}MK=null;window.APPDATA=null;S=null;loginPage()}
+function loginPage(msg){S=null;$('#back').hidden=true;$('#nav').hidden=true;$('#prog').hidden=true;$('#dock').hidden=true;$('#ttl').textContent='遊戲場現場檢驗查核';$('#ver').textContent='';
+  $('#main').innerHTML=`<div class="hero"><h2>請先登入</h2><p>輸入檢驗員帳號密碼。登入一次後，這支手機會記住，不用再輸入。</p></div>
+  <form class="card" id="lg"><label class="fld"><span>帳號</span><input id="lgu" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
+  <label class="fld"><span>密碼</span><input id="lgp" type="password" autocomplete="current-password" required></label>
+  <p id="lgm" style="color:var(--bad);min-height:1.5em;margin:4px 0">${esc(msg||'')}</p><button class="btn pri wide" id="lgb">登入</button></form>
+  <p class="hint">沒有帳號請向管理者申請。</p>`;
+  $('#lg').addEventListener('submit',async e=>{e.preventDefault();const b=$('#lgb');b.disabled=true;b.textContent='驗證中…';
+    try{await tryLogin($('#lgu').value,$('#lgp').value);start()}catch(err){$('#lgm').textContent=err.message;b.disabled=false;b.textContent='登入'}})}
+/* 帳號管理：產生新的 users.js，上傳到 GitHub 取代舊檔 */
+function usersJs(){return '/* 帳號清單：密碼不會出現在這裡，只有加密過的金鑰 */\nwindow.USERS='+JSON.stringify(USERS2)+';\n'}
+function acctPage(changed){if(!USERS2||!changed&&!acctPage.dirty)USERS2=JSON.parse(JSON.stringify(window.USERS||{}));if(changed)acctPage.dirty=true;
+  const list=Object.entries(USERS2);
+  $('#main').innerHTML=`<h2>帳號管理</h2>
+  <div class="card"><b>帳號（${list.length}）</b>${list.map(([k,u])=>`<div style="display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)"><span style="flex:1">${esc(u.n)}${k===AUTH.id?' <span class="tag">你</span>':''}</span><button class="btn danger" data-deluser="${esc(k)}">刪除</button></div>`).join('')}</div>
+  <div class="card"><b>新增帳號／修改密碼</b><p class="hint" style="margin:4px 0">輸入已存在的帳號名稱＝幫他設定新密碼。</p>
+  ${['帳號','密碼（至少 6 個字）','再輸入一次密碼'].map((l,i)=>`<label class="fld"><span>${l}</span><input id="nu${i}" ${i?'type="password" autocomplete="new-password"':'autocapitalize="none" spellcheck="false"'}></label>`).join('')}
+  <button class="btn pri wide" id="adduser">加入</button></div>
+  ${acctPage.dirty?`<div class="card" style="border:2px solid var(--pri)"><b>還沒生效</b><p class="hint">請下載新的 <b>users.js</b>，到 GitHub 專案按「Add file → Upload files」上傳蓋掉舊檔，約 1～2 分鐘後生效。</p>
+  <div class="row2"><button class="btn pri" id="dlusers">下載 users.js</button><button class="btn" id="cpusers">複製內容</button></div></div>`:''}
+  <button class="btn wide" id="acctback">回首頁</button>`;window.scrollTo(0,0)}
+async function addUser(){const n=$('#nu0').value.trim(),p=$('#nu1').value,p2=$('#nu2').value;
+  if(!n){toast('請輸入帳號');return}if(p.length<6){toast('密碼至少 6 個字');return}if(p!==p2){toast('兩次密碼不一樣');return}
+  const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12)),it=210000;
+  const w=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},await kek(p,salt,it),MK));
+  USERS2[uid(n)]={n,s:bu(salt),i:it,v:bu(iv),w:bu(w)};acctPage(true);toast('已加入：'+n)}
+function start(){acctPage.dirty=false;USERS2=null;const last=LS.get('pg_last',null);if(last&&last.id)openCase(last.id,last.sec).catch(()=>home());else home()}
+(async()=>{const a=LS.get('pg_auth',null);
+  if(!window.crypto||!crypto.subtle){$('#main').innerHTML='<p>這個瀏覽器不支援加密功能，請用 Safari 或 Chrome 以 https 網址開啟。</p>';return}
+  if(a&&a.k&&window.USERS&&window.USERS[a.id]){try{MK=ub(a.k);await openData(MK);AUTH.name=a.n;AUTH.id=a.id;start();return}catch(e){}}
+  else if(a&&a.k&&window.USERS&&!window.USERS[a.id]){try{localStorage.removeItem('pg_auth')}catch(e){}loginPage('這個帳號已被停用，請重新登入');return}
+  loginPage()})();
+}
+</script>
+</body>
+</html>
