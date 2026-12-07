@@ -289,7 +289,7 @@ function home(){S=null;LS.set('pg_last',null);$('#back').hidden=true;$('#nav').h
   <h3>案件</h3><div class="cases">${ix.length?ix.map(x=>`<button class="cs" data-open="${esc(x.id)}"><div style="flex:1"><div class="t">${esc(x.title)}</div><div class="m">最後修改 ${esc(new Date(x.updated).toLocaleString('zh-TW',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}))}</div></div><span class="tag">${x.ver} 版</span></button>`).join(''):'<p class="hint">還沒有案件。按上方按鈕新增。</p>'}</div>
   <button class="btn wide" id="imp">從備份檔還原案件</button>
   <h3>帳號</h3><p class="hint">目前登入：<b>${esc(AUTH.name)}</b></p>
-  <div class="row2"><button class="btn" id="acct">帳號管理</button><button class="btn danger" id="logout">登出</button></div>`}
+  ${isAdmin()?`<div class="row2"><button class="btn" id="acct">帳號管理</button><button class="btn danger" id="logout">登出</button></div>`:`<button class="btn danger wide" id="logout">登出</button>`}`}
 function storeWarn(){const ua=navigator.userAgent||'';let m='';
   if(/\bLine\/|FBAN|FBAV|Instagram|MicroMessenger/i.test(ua))m='你現在是在 LINE／Facebook 等 App 裡面的瀏覽器開啟，<b>關掉後資料可能會消失</b>。請點右上角「⋯」或分享圖示，選「用 Safari 開啟」（或「以預設瀏覽器開啟」）。';
   else{let ok=true;try{localStorage.setItem('pg_t','1');localStorage.removeItem('pg_t')}catch(e){ok=false}
@@ -371,8 +371,11 @@ document.addEventListener('click',async e=>{const t=e.target.closest('button,[da
   if(t.id==='xz'){exportZip(t);return}if(t.id==='xb'){backup();return}if(t.id==='xd'){delCase();return}
   if(t.id==='imp'){$('#bakIn').value='';$('#bakIn').click();return}
   if(t.id==='logout'){if(await ask('登出後要重新輸入帳號密碼才能使用。已填的案件會留在這支手機上。','登出'))logout();return}
-  if(t.id==='acct'){acctPage();return}
+  if(t.id==='acct'){if(isAdmin())acctPage();return}
+  if(t.dataset.adm){const u=USERS2[t.dataset.adm];if(u.a&&Object.values(USERS2).filter(x=>x.a).length<=1){toast('至少要保留一位管理者');return}
+    if(u.a)delete u.a;else u.a=1;acctPage(true);return}
   if(t.dataset.deluser){const u=t.dataset.deluser;if(u===AUTH.id){toast('不能刪除自己正在使用的帳號');return}
+    if(USERS2[u].a&&Object.values(USERS2).filter(x=>x.a).length<=1){toast('至少要保留一位管理者');return}
     if(!await ask('刪除帳號「'+USERS2[u].n+'」？','刪除',1))return;delete USERS2[u];acctPage(true);return}
   if(t.id==='adduser'){addUser();return}
   if(t.id==='dlusers'){saveFile('users.js',usersJs());return}
@@ -395,6 +398,9 @@ const AUTH={name:'',id:''};let USERS2=null;
 const ub=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 const bu=u=>{let s='';for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(s)};
 const uid=n=>String(n).trim().toLowerCase();
+/* 管理者：users.js 裡標記 a:1 的帳號；檔案裡還沒有任何人被標記時，預設 ryan 是管理者 */
+const BOOT_ADMIN='ryan';
+function isAdmin(id){id=id||AUTH.id;const U=window.USERS||{};const any=Object.values(U).some(u=>u.a);return any?!!(U[id]&&U[id].a):id===BOOT_ADMIN}
 async function kek(pw,salt,it){const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveKey']);
   return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:it,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
 async function openData(raw){const k=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt']);
@@ -414,12 +420,15 @@ function loginPage(msg){S=null;$('#back').hidden=true;$('#nav').hidden=true;$('#
     try{await tryLogin($('#lgu').value,$('#lgp').value);start()}catch(err){$('#lgm').textContent=err.message;b.disabled=false;b.textContent='登入'}})}
 /* 帳號管理：產生新的 users.js，上傳到 GitHub 取代舊檔 */
 function usersJs(){return '/* 帳號清單：密碼不會出現在這裡，只有加密過的金鑰 */\nwindow.USERS='+JSON.stringify(USERS2)+';\n'}
-function acctPage(changed){if(!USERS2||!changed&&!acctPage.dirty)USERS2=JSON.parse(JSON.stringify(window.USERS||{}));if(changed)acctPage.dirty=true;
+function acctPage(changed){if(!USERS2||!changed&&!acctPage.dirty){USERS2=JSON.parse(JSON.stringify(window.USERS||{}));
+    if(!Object.values(USERS2).some(u=>u.a)){for(const [k,u] of Object.entries(USERS2))if(isAdmin(k))u.a=1;if(Object.values(USERS2).some(u=>u.a))acctPage.dirty=true}}
+  if(changed)acctPage.dirty=true;
   const list=Object.entries(USERS2);
   $('#main').innerHTML=`<h2>帳號管理</h2>
-  <div class="card"><b>帳號（${list.length}）</b>${list.map(([k,u])=>`<div style="display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)"><span style="flex:1">${esc(u.n)}${k===AUTH.id?' <span class="tag">你</span>':''}</span><button class="btn danger" data-deluser="${esc(k)}">刪除</button></div>`).join('')}</div>
+  <div class="card"><b>帳號（${list.length}）</b>${list.map(([k,u])=>`<div style="display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)"><span style="flex:1">${esc(u.n)}${u.a?' <span class="tag">管理者</span>':''}${k===AUTH.id?' <span class="tag">你</span>':''}</span><button class="btn" data-adm="${esc(k)}">${u.a?'取消管理者':'設為管理者'}</button><button class="btn danger" data-deluser="${esc(k)}">刪除</button></div>`).join('')}</div>
   <div class="card"><b>新增帳號／修改密碼</b><p class="hint" style="margin:4px 0">輸入已存在的帳號名稱＝幫他設定新密碼。</p>
   ${['帳號','密碼（至少 6 個字）','再輸入一次密碼'].map((l,i)=>`<label class="fld"><span>${l}</span><input id="nu${i}" ${i?'type="password" autocomplete="new-password"':'autocapitalize="none" spellcheck="false"'}></label>`).join('')}
+  <label style="display:flex;align-items:center;gap:8px;min-height:44px"><input type="checkbox" id="nuadm" style="width:22px;height:22px"> 設為管理者（可以看到帳號管理）</label>
   <button class="btn pri wide" id="adduser">加入</button></div>
   ${acctPage.dirty?`<div class="card" style="border:2px solid var(--pri)"><b>還沒生效</b><p class="hint">請下載新的 <b>users.js</b>，到 GitHub 專案按「Add file → Upload files」上傳蓋掉舊檔，約 1～2 分鐘後生效。</p>
   <div class="row2"><button class="btn pri" id="dlusers">下載 users.js</button><button class="btn" id="cpusers">複製內容</button></div></div>`:''}
@@ -428,7 +437,7 @@ async function addUser(){const n=$('#nu0').value.trim(),p=$('#nu1').value,p2=$('
   if(!n){toast('請輸入帳號');return}if(p.length<6){toast('密碼至少 6 個字');return}if(p!==p2){toast('兩次密碼不一樣');return}
   const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12)),it=210000;
   const w=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},await kek(p,salt,it),MK));
-  USERS2[uid(n)]={n,s:bu(salt),i:it,v:bu(iv),w:bu(w)};acctPage(true);toast('已加入：'+n)}
+  const keepA=USERS2[uid(n)]&&USERS2[uid(n)].a;USERS2[uid(n)]={n,s:bu(salt),i:it,v:bu(iv),w:bu(w)};if($('#nuadm').checked||keepA)USERS2[uid(n)].a=1;acctPage(true);toast('已加入：'+n)}
 function start(){acctPage.dirty=false;USERS2=null;const last=LS.get('pg_last',null);if(last&&last.id)openCase(last.id,last.sec).catch(()=>home());else home()}
 (async()=>{const a=LS.get('pg_auth',null);
   if(!window.crypto||!crypto.subtle){$('#main').innerHTML='<p>這個瀏覽器不支援加密功能，請用 Safari 或 Chrome 以 https 網址開啟。</p>';return}
